@@ -26,14 +26,15 @@ def test_log(cdk, mock_log_streams):
     logger = DCWidePostcodeLoggingClient(function_arn=cdk["function_name"])
     logger.log(
         logger.entry_class(
-            postcode="SW1A 1AA", dc_product=logger.dc_product.wcivf
+            postcode="SW1A 1AA",
+            dc_product=logger.dc_product.wcivf,
+            timestamp="2025-10-26T01:30:00.123456+01:00",
         )
     )
     log = next(read_log_for_logging_client())
-    # Remove the timestamp because, well, it changes
-    assert "timestamp" in log
-    del log["timestamp"]
     assert log == {
+        "timestamp": "2025-10-26 01:30:00.123",
+        "timestamp_iso": "2025-10-26T01:30:00.123+01:00",
         "api_key": "",
         "dc_product": "WCIVF",
         "postcode": "SW1A 1AA",

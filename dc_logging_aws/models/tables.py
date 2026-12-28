@@ -23,6 +23,7 @@ dc_postcode_searches_table = GlueTable(
         "api_key": glue.Schema.STRING,
         "calls_devs_dc_api": glue.Schema.STRING,
         "had_election": glue.Schema.STRING,
+        "timestamp_iso": glue.Schema.STRING,
     },
     partition_keys=[
         glue.Column(
