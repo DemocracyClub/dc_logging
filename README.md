@@ -186,6 +186,13 @@ the log entry was created. This means that timestamps can be off versus the
 partitions by up to 5 minutes. For precise analysis, you should check the 
 `timestamp` field in the log entry.
 
+The `timestamp` column retains the original wall time and millisecond
+precision for existing reports. New entries also record `timestamp_iso`, an
+ISO 8601 string with the UTC offset. Use `from_iso8601_timestamp(timestamp_iso)`
+in Athena to compare instants across time zones or distinguish the two
+occurrences of an hour when clocks go back. This column is null for older
+records and for timestamps supplied without an offset.
+
 #### Examples
 
 ```sql

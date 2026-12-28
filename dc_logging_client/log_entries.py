@@ -2,7 +2,7 @@ import abc
 import datetime
 import enum
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from typing import Union
 
 
@@ -25,12 +25,18 @@ class DCProduct(enum.Enum):
 
 @dataclass
 class BaseLogEntry(abc.ABC):
+    def as_lambda_payload(self):
+        # Lambda reconstructs the entry from its constructor arguments. Keep
+        # the offset in the timestamp and leave derived columns to the writer.
+        data = {f.name: getattr(self, f.name) for f in fields(self) if f.init}
+        return json.dumps(data, sort_keys=True, default=str)
+
     def as_log_line(self, newline=True):
         newline_char = ""
         if newline:
             newline_char = "\n"
 
-        data = self.__dict__
+        data = vars(self).copy()
         for k, v in data.items():
             if isinstance(v, datetime.datetime):
                 # Athena uses Java's SimpleDateFormat, which doesn't support
@@ -65,13 +71,19 @@ class UTMMixin:
     utm_medium: Union[None, str] = field(default_factory=str)
 
 
+def _local_now():
+    # Preserve the local clock time used by existing reporting queries.
+    return datetime.datetime.now(datetime.UTC).astimezone()
+
+
 @dataclass
 class PostcodeLogEntry(BaseLogEntry, UTMMixin, ValidDCProductMixin):
     postcode: str = field(default_factory=str)
-    timestamp: datetime.datetime = field(default_factory=datetime.datetime.now)
+    timestamp: datetime.datetime = field(default_factory=_local_now)
     api_key: str = ""
     calls_devs_dc_api: bool = False
     had_election: bool = False
+    timestamp_iso: str | None = field(init=False)
 
     def __post_init__(self):
         super().__post_init__()
@@ -79,8 +91,16 @@ class PostcodeLogEntry(BaseLogEntry, UTMMixin, ValidDCProductMixin):
         if not self.postcode:
             raise ValueError("Postcode required")
         if not self.timestamp:
-            self.timestamp = datetime.datetime.now()
+            self.timestamp = _local_now()
 
         # Handle deprecated functionality of passing in a string timestamp
         if isinstance(self.timestamp, str):
             self.timestamp = datetime.datetime.fromisoformat(self.timestamp)
+
+        # Older clients sent local times without enough information to recover
+        # the offset, particularly during the repeated hour at the end of DST.
+        self.timestamp_iso = (
+            self.timestamp.isoformat(timespec="milliseconds")
+            if self.timestamp.utcoffset() is not None
+            else None
+        )

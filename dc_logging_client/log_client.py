@@ -61,7 +61,7 @@ class BaseLoggingClient(abc.ABC):
             response = self.client.invoke(
                 FunctionName=self.function_arn,
                 InvocationType="Event",
-                Payload=data.as_log_line(),
+                Payload=data.as_lambda_payload(),
             )
             if response["ResponseMetadata"]["HTTPStatusCode"] != 202:
                 logger.warning(
